@@ -1,13 +1,13 @@
 import { createRoot } from 'react-dom/client';
-import { StatusBar, Style } from '@capacitor/status-bar';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/700.css';
+import '@fontsource/amiri/400.css';
+import '@fontsource/amiri/700.css';
+import '@fontsource/noto-naskh-arabic/400.css';
+import '@fontsource/noto-naskh-arabic/700.css';
+import '@fontsource/aref-ruqaa/400.css';
+import '@fontsource/aref-ruqaa/700.css';
 import App from './App';
 import './styles.css';
-
-(async () => {
-  try {
-    await StatusBar.setBackgroundColor({ color: '#000000' });
-    await StatusBar.setStyle({ style: Style.Dark });
-  } catch {}
-})();
 
 createRoot(document.getElementById('root')!).render(<App />);

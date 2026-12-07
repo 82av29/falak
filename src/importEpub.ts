@@ -1,37 +1,53 @@
 import ePub from 'epubjs';
 import { Book, saveFile } from './db';
 import { hashColor, uid } from './util';
+import { rgb2hex } from './theme';
+
+async function findCoverUrl(book: any): Promise<string | null> {
+  try {
+    const u = await book.coverUrl();
+    if (u) return u;
+  } catch {}
+  try {
+    const items: any[] = Object.values(book.packaging?.manifest || {});
+    const isImg = (x: any) => /^image\//.test(x.type || '');
+    const pick = items.find((x) => isImg(x) && /cover/i.test((x.id || '') + (x.href || ''))) || items.find(isImg);
+    if (pick) return await book.archive.createUrl(book.resolve(pick.href), { base64: false });
+  } catch {}
+  return null;
+}
 
 async function readCover(url: string) {
   try {
-    const blob = await (await fetch(url)).blob();
-    const bmp = await createImageBitmap(blob);
+    const img = new Image();
+    img.src = url;
+    await img.decode();
     const w = 300;
-    const h = Math.round((300 * bmp.height) / bmp.width);
+    const h = Math.round((300 * img.naturalHeight) / img.naturalWidth);
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
-    c.getContext('2d')!.drawImage(bmp, 0, 0, w, h);
+    c.getContext('2d')!.drawImage(img, 0, 0, w, h);
     const s = document.createElement('canvas');
     s.width = 8;
     s.height = 8;
     const sx = s.getContext('2d')!;
-    sx.drawImage(bmp, 0, 0, 8, 8);
+    sx.drawImage(img, 0, 0, 8, 8);
     const d = sx.getImageData(0, 0, 8, 8).data;
-    let r = 0, g = 0, b = 0;
+    let r = 0, g = 0, bl = 0;
     const n = d.length / 4;
-    for (let i = 0; i < d.length; i += 4) {
-      r += d[i];
-      g += d[i + 1];
-      b += d[i + 2];
+    for (let k = 0; k < d.length; k += 4) {
+      r += d[k];
+      g += d[k + 1];
+      bl += d[k + 2];
     }
     r = Math.round((r / n) * 0.85);
     g = Math.round((g / n) * 0.85);
-    b = Math.round((b / n) * 0.85);
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    bl = Math.round((bl / n) * 0.85);
+    const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
     return {
       data: c.toDataURL('image/jpeg', 0.8),
-      color: `rgb(${r},${g},${b})`,
+      color: rgb2hex(r, g, bl),
       ink: lum > 140 ? '#1a1a1a' : '#ffffff',
     };
   } catch {
@@ -49,7 +65,7 @@ export async function importEpub(file: File): Promise<Book> {
   const rtl = md.direction === 'rtl' || /^(ar|fa|ur|he)/i.test(lang);
   let cover: any = null;
   try {
-    const u = await book.coverUrl();
+    const u = await findCoverUrl(book);
     if (u) cover = await readCover(u);
   } catch {}
   const title = md.title || file.name.replace(/\.epub$/i, '');
